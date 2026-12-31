@@ -597,6 +597,7 @@ async function take(files) {
 /* --- hors connexion --- */
 async function offline() {
   if (Q400_WEB || !('serviceWorker' in navigator)) { app.offline = false; return; }
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { app.note = 'Nouvelle version de l’appli prête. Ferme l’appli et rouvre-la pour l’avoir. Tes documents restent en place.'; if (app.tab === 'home') home(); });
   try { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; app.offline = true; } catch (e) { app.offline = false; }
   if (app.tab === 'home') home();
 }
@@ -649,7 +650,7 @@ function show(id) {
   $('strip').textContent = '';
   if (p && id !== 'home') { $('strip').append(el('span', '', p.meta.name + ' · ' + p.meta.rev)); if (p.meta.status) $('strip').append(el('b', '', p.meta.status)); }
   [...$('tabs').children].forEach((b) => { if (b.dataset.id === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('night').textContent = app.night ? 'Jour' : 'Nuit';
+  $('night').textContent = app.night ? 'Jour' : 'Nuit'; $('stage').style.background = app.night ? '#141213' : '#fff';
 }
 TABS.forEach(([id, l, s]) => { const b = el('button'); b.type = 'button'; b.dataset.id = id; b.append(el('span', 'l', l), el('span', 's', s)); b.onclick = () => show(id); $('tabs').append(b); });
 $('night').onclick = () => { app.night = !app.night; LS.set('q400.night', app.night ? '1' : '0'); for (const k in app.live) app.live[k].setState({ night: app.night }); show(app.tab); };

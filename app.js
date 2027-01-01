@@ -540,12 +540,54 @@ return class extends DCLogic {
 }
 
 } };
+
+VIEWS.prep = { tpl: "<div class=\"root\" style=\"{{ theme }}; background: var(--bg); color: var(--ink); font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.3\">\n<div class=\"body\">\n<nav class=\"rail\" aria-label=\"Parties\">\n<sc-for list=\"{{ rail }}\" as=\"r\"><button type=\"button\" onClick=\"{{ r.go }}\" aria-current=\"{{ r.cur }}\" class=\"{{ r.cls }}\"><span>{{ r.t }}<\/span><span class=\"n\">{{ r.n }}<\/span><\/button><\/sc-for>\n<\/nav>\n<main>\n<div class=\"top\">\n<h1>{{ title }}<\/h1>\n<sc-if value=\"{{ hasPics }}\"><button class=\"b\" type=\"button\" onClick=\"{{ photos }}\" aria-pressed=\"{{ photoOn }}\">{{ photoText }}<\/button><\/sc-if>\n<\/div>\n<sc-if value=\"{{ dated }}\">\n<div class=\"val\">\n<div class=\"reg\" role=\"group\" aria-label=\"Avion\"><sc-for list=\"{{ fleet }}\" as=\"f\"><button type=\"button\" onClick=\"{{ f.go }}\" aria-pressed=\"{{ f.on }}\" class=\"{{ f.cls }}\">{{ f.t }}<\/button><\/sc-for><\/div>\n<span role=\"status\" class=\"{{ sumCls }}\">{{ sum }}<\/span>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ photoOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<p>{{ fix }}<\/p>\n<div class=\"pics\"><sc-for list=\"{{ pics }}\" as=\"i\"><img src=\"{{ i.u }}\" alt=\"{{ i.a }}\"><\/sc-for><\/div>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ listOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<div class=\"{{ cols }}\">\n<sc-for list=\"{{ rows }}\" as=\"w\">\n<div class=\"{{ w.cls }}\">\n<sc-if value=\"{{ w.g }}\"><span class=\"g\">{{ w.g }}<\/span><\/sc-if>\n<button type=\"button\" class=\"tick\" onClick=\"{{ w.go }}\" aria-pressed=\"{{ w.on }}\"><span class=\"box\"><sc-if value=\"{{ w.on }}\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2.5 8.5l3.5 3.5 7.5-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\"><\/path><\/svg><\/sc-if><\/span><span class=\"tx\">{{ w.t }}<sc-if value=\"{{ w.st }}\"><small class=\"{{ w.stCls }}\">{{ w.st }}<\/small><\/sc-if><\/span><\/button>\n<sc-if value=\"{{ w.star }}\"><input type=\"date\" aria-label=\"{{ w.lab }}\" value=\"{{ w.d }}\" onChange=\"{{ w.set }}\"><\/sc-if>\n<\/div>\n<\/sc-for>\n<\/div>\n<sc-if value=\"{{ dated }}\"><p class=\"hint\">Proposition à valider : une date de validité par avion pour les papiers à étoile. Alerte 30 jours avant. Les dates restent sur cet appareil et ne s’effacent pas avec les coches.<\/p><\/sc-if>\n<\/div>\n<\/sc-if>\n<div class=\"foot\">\n<button class=\"b\" type=\"button\" onClick=\"{{ clear }}\">Décocher la liste<\/button>\n<button class=\"b\" type=\"button\" onClick=\"{{ fresh }}\">Nouveau vol<\/button>\n<button class=\"b next\" type=\"button\" onClick=\"{{ next }}\">{{ nextText }}<\/button>\n<\/div>\n<\/main>\n<\/div>\n<\/div>\n", make(P, DCLogic, app, DAY, NIGHT) {
+const D = P.prep.data, ID = P.prep.meta.id, KEY = 'q400.prep.' + ID, DKEY = 'q400.prep.dates', SOON = 30;
+const read = (k) => { try { return JSON.parse(LS.get(k)) || {}; } catch (e) { return {}; } };
+const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+const fr = (d) => d.split('-').reverse().join('/');
+// Jours restants : 0 = dernier jour de validité.
+const left = (d) => { const [y, m, j] = d.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, j) - today()) / 864e5); };
+const jours = (n) => n + (n > 1 ? ' jours' : ' jour');
+const state = (d) => { if (!d) return ['Date à saisir', 0, 'none']; const n = left(d); return n < 0 ? ['Périmé depuis le ' + fr(d), 1, 'late'] : n === 0 ? ['Expire aujourd’hui', 1, 'soon'] : n <= SOON ? ['Expire dans ' + jours(n), 1, 'soon'] : ['Valable jusqu’au ' + fr(d), 0, 'ok']; };
+return class extends DCLogic {
+  constructor(p) { super(p); const s = read(KEY); this.state = { night: app.night, cur: s.cur || 0, done: s.done || {}, dates: read(DKEY), reg: LS.get('q400.prep.reg') || D.fleet[0], photo: false }; }
+  save(x) { this.setState(x); LS.set(KEY, JSON.stringify({ cur: this.state.cur, done: this.state.done })); }
+  go(i) { this.save({ cur: i, photo: false }); if (this.pane) this.pane.scrollTop = 0; }
+  renderVals() {
+    const s = this.state, sec = D.secs[s.cur], last = s.cur === D.secs.length - 1, mine = s.dates[s.reg] || {};
+    const count = (x) => x.items.filter((i) => s.done[i.id]).length, dated = sec.items.some((i) => i.star);
+    const st = sec.items.filter((i) => i.star).map((i) => state(mine[i.id])[2]), nb = (k) => st.filter((x) => x === k).length;
+    const say = [[nb('late'), ' périmé' + (nb('late') > 1 ? 's' : '')], [nb('soon'), ' à moins de ' + SOON + ' jours'], [nb('none'), nb('none') > 1 ? ' dates à saisir' : ' date à saisir']].filter((x) => x[0]).map((x) => x.join(''));
+    return {
+      theme: s.night ? NIGHT : DAY, title: sec.t, cols: dated ? 'cols' : 'cols three', hasPics: sec.pics.length > 0, dated, fix: sec.fix, photoOn: s.photo, listOn: !s.photo,
+      photoText: s.photo ? 'Revenir à la liste' : 'Voir mes notes', photos: () => this.setState({ photo: !s.photo }),
+      pics: s.photo ? sec.pics.map((k, i) => ({ u: P.prep.img(k), a: 'Note manuscrite ' + (i + 1) + ', ' + sec.t })) : [],
+      paneRef: (this.$p = this.$p || ((e) => { this.pane = e; })),
+      rail: D.secs.map((x, i) => ({ t: x.t, n: count(x) + '/' + x.items.length, cur: i === s.cur ? 'true' : 'false', cls: i === s.cur ? 'on' : '', go: () => this.go(i) })),
+      fleet: D.fleet.map((t) => ({ t, on: t === s.reg ? 'true' : 'false', cls: t === s.reg ? 'on' : '', go: () => { LS.set('q400.prep.reg', t); this.setState({ reg: t }); } })),
+      sum: s.reg + ' : ' + (say.join(', ') || 'toutes les dates sont valables'), sumCls: nb('late') || nb('soon') ? 'bad' : '',
+      rows: sec.items.map((i, k) => {
+        const on = !!s.done[i.id], v = i.star ? state(mine[i.id]) : null;
+        return { t: i.t, g: i.g && (!k || sec.items[k - 1].g !== i.g) ? i.g : '', on: on ? 'true' : '', star: !!i.star, d: mine[i.id] || '', st: v && v[0], stCls: v && v[1] ? 'bad' : '', lab: 'Date de validité, ' + i.t + ', ' + s.reg,
+          cls: 'row' + (on ? ' done' : '') + (i.g ? ' num' : ''),
+          go: () => { const done = { ...this.state.done }; if (on) delete done[i.id]; else done[i.id] = 1; this.save({ done }); },
+          set: (e) => { const all = read(DKEY), m = { ...all[s.reg] }; if (e.target.value) m[i.id] = e.target.value; else delete m[i.id]; all[s.reg] = m; LS.set(DKEY, JSON.stringify(all)); this.setState({ dates: all }); } };
+      }),
+      clear: () => { const done = { ...s.done }; sec.items.forEach((i) => delete done[i.id]); this.save({ done }); },
+      fresh: () => { this.save({ done: {} }); this.go(0); },
+      nextText: last ? 'Normal checklist' : 'Suivante : ' + D.secs[s.cur + 1].t, next: () => (last ? show('chk') : this.go(s.cur + 1)),
+    };
+  }
+}
+
+} };
 /* Coquille : onglets, documents enregistrés sur l'appareil, mode nuit, hors connexion. Aucun texte de manuel ici. */
 const DAY = '--bg:#ffffff;--ink:#1f1c1d;--soft:#5a5657;--rail:#ececec;--line:#cfcccd;--line2:#8b8788;--dots:#a9a5a6;--band:#c7c7c7;--now:#dbe9f8;--done:#1b6e3c;--donetext:#5f5b5c;--added:#0b57a4;--hit:#ffe08a;--late:#b3261e;--cau:#fff0c2;--war:#b3261e;--wart:#ffffff;--warn:#ffd23f;color-scheme:light';
 const NIGHT = '--bg:#141213;--ink:#e9e5e3;--soft:#aaa5a4;--rail:#1e1b1c;--line:#3a3637;--line2:#7d7879;--dots:#5b5657;--band:#454142;--now:#1f3650;--done:#58b87f;--donetext:#9b9695;--added:#8fc1f2;--hit:#5c4700;--late:#ff9d92;--cau:#3a2f10;--war:#7a1f19;--wart:#ffffff;--warn:#ffd23f;color-scheme:dark';
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { this.off = true; } } };
-const DOCS = [['checklist', 'chk', 'Normal checklist'], ['qrh', 'qrh', 'QRH'], ['mel', 'mel', 'MEL'], ['sop', 'sop', 'SOP'], ['accueil', 'home', 'Photo d’accueil']];
-const NEED = { checklist: ['lists', 'dates'], qrh: ['chapters', 'panel', 'pages', 'cards'], mel: ['ata', 'pages', 'full', 'raw', 'fleet'], sop: ['secs', 'groups', 'short'], accueil: [] };
+const DOCS = [['checklist', 'chk', 'Normal checklist'], ['qrh', 'qrh', 'QRH'], ['mel', 'mel', 'MEL'], ['sop', 'sop', 'SOP'], ['accueil', 'home', 'Photo d’accueil'], ['prep', 'prep', 'Cockpit preparation']];
+const NEED = { checklist: ['lists', 'dates'], qrh: ['chapters', 'panel', 'pages', 'cards'], mel: ['ata', 'pages', 'full', 'raw', 'fleet'], sop: ['secs', 'groups', 'short'], accueil: [], prep: ['secs', 'fleet'] };
 const TABS = [['home', 'Accueil', 'Accueil'], ['prep', 'Cockpit preparation', 'Prép.'], ['chk', 'Normal checklist', 'Checklist'], ['qrh', 'QRH', 'QRH'], ['mel', 'MEL', 'MEL'], ['sop', 'SOP', 'SOP']];
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -611,7 +653,7 @@ function home() {
   if (pic) { h.style.backgroundImage = 'url("' + pic.img(innerWidth > innerHeight ? 'h' : 'v') + '")'; if (app.night) h.style.filter = 'brightness(.55)'; }
   h.append(el('h1', '', 'Q400 Docs')); v.append(h);
   const s = el('section'), g = el('div', 'go');
-  TABS.slice(1).forEach(([id, t]) => { const p = app.P[id], b = el('button'); b.type = 'button'; b.append(el('b', '', t), el('span', '', id === 'prep' ? 'En attente de ta dictée' : p ? p.meta.rev : 'Document pas encore chargé')); b.onclick = () => show(id); g.append(b); });
+  TABS.slice(1).forEach(([id, t]) => { const p = app.P[id], b = el('button'); b.type = 'button'; b.append(el('b', '', t), el('span', '', p ? p.meta.rev : 'Document pas encore chargé')); b.onclick = () => show(id); g.append(b); });
   s.append(g); v.append(s);
   const d = el('section'); d.append(el('h2', '', 'Documents'));
   DOCS.forEach(([k, id, t]) => {
@@ -624,8 +666,8 @@ function home() {
   if (app.note) d.append(el('div', 'msg', app.note.trim()));
   if (!Q400_WEB) {
     const l = el('label', 'pick', 'Charger ou remplacer un document'), i = el('input'); i.type = 'file'; i.multiple = true; i.onchange = () => { if (i.files.length) take([...i.files]); }; l.append(i); d.append(l);
-    const all = DOCS.slice(0, 4).every((x) => app.P[x[1]]);
-    d.append(el('p', '', app.offline && all ? 'Prêt hors connexion : l’appli et les 4 documents sont sur cet appareil.' : app.offline ? 'L’appli est sur cet appareil. Charge les documents pour les avoir hors connexion.' : 'Pas encore prêt hors connexion.'));
+    const all = DOCS.every((x) => app.P[x[1]]);
+    d.append(el('p', '', app.offline && all ? 'Prêt hors connexion : l’appli et tous les documents sont sur cet appareil.' : app.offline ? 'L’appli est sur cet appareil. Charge les documents pour les avoir hors connexion.' : 'Pas encore prêt hors connexion.'));
   } else d.append(el('p', '', 'Version d’essai dans Claude : elle a besoin d’Internet.'));
   d.append(el('p', '', 'Le document officiel à bord reste la référence.')); v.append(d); v.scrollTop = top;
 }
@@ -635,7 +677,6 @@ function show(id) {
   app.tab = id; LS.set('q400.tab', id);
   const key = id === 'sop' ? 'chk' : id, p = app.P[id];
   if (id === 'home') home();
-  else if (id === 'prep') wait('prep', 'Cockpit preparation', 'Cet onglet attend ta dictée : ton ordre, tes mots. Rien n’est rempli à ta place.');
   else if (!p) wait('none', TABS.find((t) => t[0] === id)[1], 'Document pas encore chargé. Va sur Accueil, puis « Charger ou remplacer un document ».');
   else {
     if (key === 'chk') app.sub = id;
@@ -645,7 +686,7 @@ function show(id) {
       const C = VIEWS[key].make(P, DC.DCLogic, app, DAY, NIGHT); app.live[key] = new C(); app.live[key].mount(box, VIEWS[key].tpl);
     } else if (key === 'chk' && app.live.chk.state.tab !== id) app.live.chk.setState({ tab: id, src: false, sp: null });
   }
-  const on = id === 'home' || id === 'prep' || p ? key : 'none';
+  const on = id === 'home' || p ? key : 'none';
   for (const k in app.views) app.views[k].hidden = k !== on;
   $('strip').textContent = '';
   if (p && id !== 'home') { $('strip').append(el('span', '', p.meta.name + ' · ' + p.meta.rev)); if (p.meta.status) $('strip').append(el('b', '', p.meta.status)); }

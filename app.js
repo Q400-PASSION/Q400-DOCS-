@@ -1,4 +1,4 @@
-const Q400_WEB = false;
+const Q400_WEB = false, Q400_VERSION = 5;
 const VIEWS = {};
 /* Petit moteur de gabarits : {{ chemin }}, <sc-if value>, <sc-for list as>, onClick/onChange, ref. */
 const DC = (() => {
@@ -659,12 +659,35 @@ function alerts() {
 addEventListener('visibilitychange', () => { if (!document.hidden) { app.seen = ''; alerts(); if (app.tab === 'home') home(); } });
 
 /* --- hors connexion --- */
+// Une nouvelle version s'applique seule juste après l'ouverture, avant tout geste ; ensuite elle attend le bouton.
+// Recharger la page ne touche ni aux documents, ni aux coches, ni aux dates.
+let touched = false; const born = Date.now();
+addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+function fresh() {
+  app.upd = 'ready'; $('upd').hidden = false; if (app.tab === 'home') home();
+  if (!touched && Date.now() - born < 15000) location.reload();
+}
+$('updgo').onclick = () => location.reload();
 async function offline() {
   if (Q400_WEB || !('serviceWorker' in navigator)) { app.offline = false; return; }
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { app.note = 'Nouvelle version de l’appli prête. Ferme l’appli et rouvre-la pour l’avoir. Tes documents restent en place.'; if (app.tab === 'home') home(); });
-  try { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; app.offline = true; } catch (e) { app.offline = false; }
+  const sw = navigator.serviceWorker;
+  if (sw.controller) sw.addEventListener('controllerchange', fresh, { once: true });
+  try { app.reg = await sw.register('sw.js', { updateViaCache: 'none' }); await sw.ready; app.offline = true; } catch (e) { app.offline = false; }
   if (app.tab === 'home') home();
 }
+async function update() {
+  if (app.upd === 'ready') return location.reload();
+  app.upd = 'busy'; home();
+  try {
+    const r = app.reg || await navigator.serviceWorker.getRegistration(); await r.update();
+    const w = r.installing || r.waiting;
+    if (w) await new Promise((ok, no) => { const f = () => { if (w.state === 'activated') ok(); else if (w.state === 'redundant') no(); }; w.addEventListener('statechange', f); f(); });
+    if (w || app.upd === 'ready') return location.reload();
+    app.upd = 'same';
+  } catch (e) { app.upd = 'fail'; }
+  home();
+}
+addEventListener('visibilitychange', () => { if (!document.hidden && app.reg) app.reg.update().catch(() => {}); });
 
 /* --- écrans --- */
 function view(id) { if (!app.views[id]) { const v = el('div', 'view'); v.id = 'v-' + id; $('stage').append(v); app.views[id] = v; } return app.views[id]; }
@@ -691,6 +714,8 @@ function home() {
     const l = el('label', 'pick', 'Charger ou remplacer un document'), i = el('input'); i.type = 'file'; i.multiple = true; i.onchange = () => { if (i.files.length) take([...i.files]); }; l.append(i); d.append(l);
     const all = DOCS.every((x) => app.P[x[1]]);
     d.append(el('p', '', app.offline && all ? 'Prêt hors connexion : l’appli et tous les documents sont sur cet appareil.' : app.offline ? 'L’appli est sur cet appareil. Charge les documents pour les avoir hors connexion.' : 'Pas encore prêt hors connexion.'));
+    const u = el('button', 'pick', app.upd === 'busy' ? 'Recherche…' : 'Mettre à jour l’appli'); u.type = 'button'; u.disabled = app.upd === 'busy'; u.onclick = update;
+    d.append(u, el('p', '', 'Version ' + Q400_VERSION + ' de l’appli. ' + ({ same: 'C’est la dernière.', fail: 'Impossible de vérifier : il faut Internet.', ready: 'Une nouvelle version est prête.' }[app.upd] || '') + ' La mise à jour garde tes documents, tes coches et tes dates.'));
   } else d.append(el('p', '', 'Version d’essai dans Claude : elle a besoin d’Internet.'));
   d.append(el('p', '', 'Le document officiel à bord reste la référence.')); v.append(d); v.scrollTop = top;
 }

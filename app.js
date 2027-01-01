@@ -541,38 +541,34 @@ return class extends DCLogic {
 
 } };
 
-VIEWS.prep = { tpl: "<div class=\"root\" style=\"{{ theme }}; background: var(--bg); color: var(--ink); font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.3\">\n<div class=\"body\">\n<nav class=\"rail\" aria-label=\"Parties\">\n<sc-for list=\"{{ rail }}\" as=\"r\"><button type=\"button\" onClick=\"{{ r.go }}\" aria-current=\"{{ r.cur }}\" class=\"{{ r.cls }}\"><span>{{ r.t }}<\/span><span class=\"n\">{{ r.n }}<\/span><\/button><\/sc-for>\n<\/nav>\n<main>\n<div class=\"top\">\n<h1>{{ title }}<\/h1>\n<sc-if value=\"{{ hasPics }}\"><button class=\"b\" type=\"button\" onClick=\"{{ photos }}\" aria-pressed=\"{{ photoOn }}\">{{ photoText }}<\/button><\/sc-if>\n<\/div>\n<sc-if value=\"{{ dated }}\">\n<div class=\"val\">\n<div class=\"reg\" role=\"group\" aria-label=\"Avion\"><sc-for list=\"{{ fleet }}\" as=\"f\"><button type=\"button\" onClick=\"{{ f.go }}\" aria-pressed=\"{{ f.on }}\" class=\"{{ f.cls }}\">{{ f.t }}<\/button><\/sc-for><\/div>\n<span role=\"status\" class=\"{{ sumCls }}\">{{ sum }}<\/span>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ photoOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<p>{{ fix }}<\/p>\n<div class=\"pics\"><sc-for list=\"{{ pics }}\" as=\"i\"><img src=\"{{ i.u }}\" alt=\"{{ i.a }}\"><\/sc-for><\/div>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ listOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<div class=\"{{ cols }}\">\n<sc-for list=\"{{ rows }}\" as=\"w\">\n<div class=\"{{ w.cls }}\">\n<sc-if value=\"{{ w.g }}\"><span class=\"g\">{{ w.g }}<\/span><\/sc-if>\n<button type=\"button\" class=\"tick\" onClick=\"{{ w.go }}\" aria-pressed=\"{{ w.on }}\"><span class=\"box\"><sc-if value=\"{{ w.on }}\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2.5 8.5l3.5 3.5 7.5-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\"><\/path><\/svg><\/sc-if><\/span><span class=\"tx\">{{ w.t }}<sc-if value=\"{{ w.st }}\"><small class=\"{{ w.stCls }}\">{{ w.st }}<\/small><\/sc-if><\/span><\/button>\n<sc-if value=\"{{ w.star }}\"><input type=\"date\" aria-label=\"{{ w.lab }}\" value=\"{{ w.d }}\" onChange=\"{{ w.set }}\"><\/sc-if>\n<\/div>\n<\/sc-for>\n<\/div>\n<sc-if value=\"{{ dated }}\"><p class=\"hint\">Proposition à valider : une date de validité par avion pour les papiers à étoile. Alerte 30 jours avant. Les dates restent sur cet appareil et ne s’effacent pas avec les coches.<\/p><\/sc-if>\n<\/div>\n<\/sc-if>\n<div class=\"foot\">\n<button class=\"b\" type=\"button\" onClick=\"{{ clear }}\">Décocher la liste<\/button>\n<button class=\"b\" type=\"button\" onClick=\"{{ fresh }}\">Nouveau vol<\/button>\n<button class=\"b next\" type=\"button\" onClick=\"{{ next }}\">{{ nextText }}<\/button>\n<\/div>\n<\/main>\n<\/div>\n<\/div>\n", make(P, DCLogic, app, DAY, NIGHT) {
-const D = P.prep.data, ID = P.prep.meta.id, KEY = 'q400.prep.' + ID, DKEY = 'q400.prep.dates', SOON = 30;
-const read = (k) => { try { return JSON.parse(LS.get(k)) || {}; } catch (e) { return {}; } };
-const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
-const fr = (d) => d.split('-').reverse().join('/');
-// Jours restants : 0 = dernier jour de validité.
-const left = (d) => { const [y, m, j] = d.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, j) - today()) / 864e5); };
-const jours = (n) => n + (n > 1 ? ' jours' : ' jour');
-const state = (d) => { if (!d) return ['Date à saisir', 0, 'none']; const n = left(d); return n < 0 ? ['Périmé depuis le ' + fr(d), 1, 'late'] : n === 0 ? ['Expire aujourd’hui', 1, 'soon'] : n <= SOON ? ['Expire dans ' + jours(n), 1, 'soon'] : ['Valable jusqu’au ' + fr(d), 0, 'ok']; };
+VIEWS.prep = { tpl: "<div class=\"root\" style=\"{{ theme }}; background: var(--bg); color: var(--ink); font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.3\">\n<div class=\"body\">\n<nav class=\"rail\" aria-label=\"Parties\">\n<sc-for list=\"{{ rail }}\" as=\"r\"><button type=\"button\" onClick=\"{{ r.go }}\" aria-current=\"{{ r.cur }}\" class=\"{{ r.cls }}\"><span>{{ r.t }}<\/span><span class=\"n\">{{ r.n }}<\/span><\/button><\/sc-for>\n<\/nav>\n<main>\n<div class=\"top\">\n<h1>{{ title }}<\/h1>\n<sc-if value=\"{{ hasPics }}\"><button class=\"b\" type=\"button\" onClick=\"{{ photos }}\" aria-pressed=\"{{ photoOn }}\">{{ photoText }}<\/button><\/sc-if>\n<\/div>\n<sc-if value=\"{{ dated }}\">\n<div class=\"val\">\n<div class=\"reg\" role=\"group\" aria-label=\"Avion\"><sc-for list=\"{{ fleet }}\" as=\"f\"><button type=\"button\" onClick=\"{{ f.go }}\" aria-pressed=\"{{ f.on }}\" aria-label=\"{{ f.lab }}\" class=\"{{ f.cls }}\">{{ f.t }}<\/button><\/sc-for><\/div>\n<sc-if value=\"{{ edit }}\"><div class=\"reg\"><input class=\"newreg\" type=\"text\" aria-label=\"Nouvelle immatriculation\" placeholder=\"Immatriculation\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" value=\"{{ addVal }}\" onChange=\"{{ setAdd }}\"><button type=\"button\" onClick=\"{{ addGo }}\">Ajouter<\/button><\/div><\/sc-if>\n<button class=\"lnk\" type=\"button\" onClick=\"{{ toggle }}\">{{ editText }}<\/button>\n<sc-if value=\"{{ showSum }}\"><span role=\"status\" class=\"{{ sumCls }}\">{{ sum }}<\/span><\/sc-if>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ photoOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<p>{{ fix }}<\/p>\n<div class=\"pics\"><sc-for list=\"{{ pics }}\" as=\"i\"><img src=\"{{ i.u }}\" alt=\"{{ i.a }}\"><\/sc-for><\/div>\n<\/div>\n<\/sc-if>\n<sc-if value=\"{{ listOn }}\">\n<div class=\"pane\" ref=\"{{ paneRef }}\">\n<div class=\"{{ cols }}\">\n<sc-for list=\"{{ rows }}\" as=\"w\">\n<div class=\"{{ w.cls }}\">\n<sc-if value=\"{{ w.g }}\"><span class=\"g\">{{ w.g }}<\/span><\/sc-if>\n<button type=\"button\" class=\"tick\" onClick=\"{{ w.go }}\" aria-pressed=\"{{ w.on }}\"><span class=\"box\"><sc-if value=\"{{ w.on }}\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2.5 8.5l3.5 3.5 7.5-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\"><\/path><\/svg><\/sc-if><\/span><span class=\"tx\">{{ w.t }}<sc-if value=\"{{ w.st }}\"><small class=\"{{ w.stCls }}\">{{ w.st }}<\/small><\/sc-if><\/span><\/button>\n<sc-if value=\"{{ w.star }}\"><input type=\"date\" aria-label=\"{{ w.lab }}\" value=\"{{ w.d }}\" onChange=\"{{ w.set }}\"><\/sc-if>\n<\/div>\n<\/sc-for>\n<\/div>\n<sc-if value=\"{{ dated }}\"><p class=\"hint\">Pour chaque avion, saisis « valable jusqu’au » à droite des papiers à étoile. Alerte 7 jours avant, à l’ouverture de l’appli. Les dates restent sur cet appareil, même avec « Nouveau vol ».<\/p><\/sc-if>\n<\/div>\n<\/sc-if>\n<div class=\"foot\">\n<button class=\"b\" type=\"button\" onClick=\"{{ clear }}\">Décocher la liste<\/button>\n<button class=\"b\" type=\"button\" onClick=\"{{ fresh }}\">Nouveau vol<\/button>\n<button class=\"b next\" type=\"button\" onClick=\"{{ next }}\">{{ nextText }}<\/button>\n<\/div>\n<\/main>\n<\/div>\n<\/div>\n", make(P, DCLogic, app, DAY, NIGHT) {
+const D = P.prep.data, ID = P.prep.meta.id, KEY = 'q400.prep.' + ID;
 return class extends DCLogic {
-  constructor(p) { super(p); const s = read(KEY); this.state = { night: app.night, cur: s.cur || 0, done: s.done || {}, dates: read(DKEY), reg: LS.get('q400.prep.reg') || D.fleet[0], photo: false }; }
+  constructor(p) { super(p); const s = read(KEY); this.state = { night: app.night, cur: s.cur || 0, done: s.done || {}, dates: read(DATES), reg: LS.get('q400.prep.reg'), photo: false, edit: false, add: '' }; }
   save(x) { this.setState(x); LS.set(KEY, JSON.stringify({ cur: this.state.cur, done: this.state.done })); }
+  fleet(f) { LS.set(FLEET, JSON.stringify(f)); this.setState({}); alerts(); } // les dates d'un avion retiré restent gardées
   go(i) { this.save({ cur: i, photo: false }); if (this.pane) this.pane.scrollTop = 0; }
   renderVals() {
-    const s = this.state, sec = D.secs[s.cur], last = s.cur === D.secs.length - 1, mine = s.dates[s.reg] || {};
+    const fl = fleet(), s = { ...this.state, reg: fl.includes(this.state.reg) ? this.state.reg : fl[0] || '' }, sec = D.secs[s.cur], last = s.cur === D.secs.length - 1, mine = s.dates[s.reg] || {};
     const count = (x) => x.items.filter((i) => s.done[i.id]).length, dated = sec.items.some((i) => i.star);
-    const st = sec.items.filter((i) => i.star).map((i) => state(mine[i.id])[2]), nb = (k) => st.filter((x) => x === k).length;
-    const say = [[nb('late'), ' périmé' + (nb('late') > 1 ? 's' : '')], [nb('soon'), ' à moins de ' + SOON + ' jours'], [nb('none'), nb('none') > 1 ? ' dates à saisir' : ' date à saisir']].filter((x) => x[0]).map((x) => x.join(''));
+    const st = sec.items.filter((i) => i.star).map((i) => validity(mine[i.id])[2]), nb = (k) => st.filter((x) => x === k).length;
+    const say = [[nb('late'), ' périmé' + (nb('late') > 1 ? 's' : '')], [nb('soon'), ' à ' + SOON + ' jours ou moins'], [nb('none'), nb('none') > 1 ? ' dates à saisir' : ' date à saisir']].filter((x) => x[0]).map((x) => x.join(''));
     return {
       theme: s.night ? NIGHT : DAY, title: sec.t, cols: dated ? 'cols' : 'cols three', hasPics: sec.pics.length > 0, dated, fix: sec.fix, photoOn: s.photo, listOn: !s.photo,
       photoText: s.photo ? 'Revenir à la liste' : 'Voir mes notes', photos: () => this.setState({ photo: !s.photo }),
       pics: s.photo ? sec.pics.map((k, i) => ({ u: P.prep.img(k), a: 'Note manuscrite ' + (i + 1) + ', ' + sec.t })) : [],
       paneRef: (this.$p = this.$p || ((e) => { this.pane = e; })),
       rail: D.secs.map((x, i) => ({ t: x.t, n: count(x) + '/' + x.items.length, cur: i === s.cur ? 'true' : 'false', cls: i === s.cur ? 'on' : '', go: () => this.go(i) })),
-      fleet: D.fleet.map((t) => ({ t, on: t === s.reg ? 'true' : 'false', cls: t === s.reg ? 'on' : '', go: () => { LS.set('q400.prep.reg', t); this.setState({ reg: t }); } })),
-      sum: s.reg + ' : ' + (say.join(', ') || 'toutes les dates sont valables'), sumCls: nb('late') || nb('soon') ? 'bad' : '',
+      fleet: fl.map((t) => ({ t: s.edit ? t + '  ✕' : t, lab: s.edit ? 'Retirer ' + t : t, on: !s.edit && t === s.reg ? 'true' : 'false', cls: !s.edit && t === s.reg ? 'on' : '', go: () => { if (s.edit) this.fleet(fl.filter((x) => x !== t)); else { LS.set('q400.prep.reg', t); this.setState({ reg: t }); } } })),
+      edit: s.edit, editText: s.edit ? 'Terminé' : 'Modifier les avions', toggle: () => this.setState({ edit: !this.state.edit, add: '' }), addVal: s.add, setAdd: (e) => this.setState({ add: e.target.value.toUpperCase().slice(0, 10) }),
+      addGo: () => { const t = this.state.add.trim(); if (t && !fl.includes(t)) this.fleet([...fl, t]); this.setState({ add: '' }); }, showSum: !s.edit,
+      sum: !s.reg ? 'Ajoute un avion' : s.reg + ' : ' + (say.join(', ') || 'toutes les dates sont valables'), sumCls: nb('late') || nb('soon') ? 'bad' : '',
       rows: sec.items.map((i, k) => {
-        const on = !!s.done[i.id], v = i.star ? state(mine[i.id]) : null;
-        return { t: i.t, g: i.g && (!k || sec.items[k - 1].g !== i.g) ? i.g : '', on: on ? 'true' : '', star: !!i.star, d: mine[i.id] || '', st: v && v[0], stCls: v && v[1] ? 'bad' : '', lab: 'Date de validité, ' + i.t + ', ' + s.reg,
+        const on = !!s.done[i.id], v = i.star ? validity(mine[i.id]) : null;
+        return { t: i.t, g: i.g && (!k || sec.items[k - 1].g !== i.g) ? i.g : '', on: on ? 'true' : '', star: !!i.star && !!s.reg, d: mine[i.id] || '', st: v && s.reg && v[0], stCls: v && v[1] ? 'bad' : '', lab: 'Valable jusqu’au, ' + i.t + ', ' + s.reg,
           cls: 'row' + (on ? ' done' : '') + (i.g ? ' num' : ''),
           go: () => { const done = { ...this.state.done }; if (on) delete done[i.id]; else done[i.id] = 1; this.save({ done }); },
-          set: (e) => { const all = read(DKEY), m = { ...all[s.reg] }; if (e.target.value) m[i.id] = e.target.value; else delete m[i.id]; all[s.reg] = m; LS.set(DKEY, JSON.stringify(all)); this.setState({ dates: all }); } };
+          set: (e) => { const all = read(DATES), m = { ...all[s.reg] }; if (e.target.value) m[i.id] = e.target.value; else delete m[i.id]; all[s.reg] = m; LS.set(DATES, JSON.stringify(all)); this.setState({ dates: all }); alerts(); } };
       }),
       clear: () => { const done = { ...s.done }; sec.items.forEach((i) => delete done[i.id]); this.save({ done }); },
       fresh: () => { this.save({ done: {} }); this.go(0); },
@@ -618,6 +614,7 @@ async function load() {
     } catch (e) { app.note += d[2] + ' : non chargé (' + e.message + ').\n'; }
     show(app.tab);
   }
+  alerts();
 }
 async function take(files) {
   const say = [];
@@ -633,8 +630,33 @@ async function take(files) {
     } catch (e) { say.push(f.name + ' : refusé, ' + e.message + '. Rien n’a été changé.'); }
   }
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { app.persist = false; } }
-  app.note = say.join('\n'); show(app.tab);
+  app.note = say.join('\n'); show(app.tab); alerts();
 }
+
+/* --- dates de validité : saisies sur l'appareil, indépendantes des documents et des versions --- */
+const DATES = 'q400.prep.dates', FLEET = 'q400.prep.fleet';
+const read = (k) => { try { return JSON.parse(LS.get(k)) || {}; } catch (e) { return {}; } };
+const fleet = () => { const f = read(FLEET); return Array.isArray(f) ? f : app.P.prep ? app.P.prep.data.fleet : []; };
+const SOON = 7; // alerte une semaine avant (choix du pilote)
+const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+const fr = (d) => d.split('-').reverse().join('/');
+// Jours restants : 0 = dernier jour de validité.
+const left = (d) => { const [y, m, j] = d.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, j) - today()) / 864e5); };
+const validity = (d) => { if (!d) return ['Date à saisir', 0, 'none']; const n = left(d); return n < 0 ? ['Périmé depuis le ' + fr(d), 1, 'late'] : n === 0 ? ['Expire aujourd’hui', 1, 'soon'] : n <= SOON ? ['Expire dans ' + n + (n > 1 ? ' jours' : ' jour'), 1, 'soon'] : ['Valable jusqu’au ' + fr(d), 0, 'ok']; };
+function due() {
+  if (!app.P.prep) return [];
+  const all = read(DATES), out = [];
+  for (const r of fleet()) for (const s of app.P.prep.data.secs) for (const i of s.items) { const d = i.star && all[r] && all[r][i.id]; if (d) { const v = validity(d); if (v[1]) out.push({ d, t: r + ', ' + i.t + ' : ' + v[0].toLowerCase() }); } }
+  return out.sort((a, b) => (a.d < b.d ? -1 : 1));
+}
+function alerts() {
+  const l = due(), all = l.map((x) => x.t).join('|'), a = $('alert'); a.textContent = ''; a.hidden = !l.length || app.seen === all;
+  if (a.hidden) return;
+  const see = el('button', '', 'Voir'), ok = el('button', '', 'OK'); see.type = ok.type = 'button';
+  ok.onclick = () => { app.seen = all; alerts(); }; see.onclick = () => { ok.onclick(); show('home'); };
+  a.append(el('span', '', l[0].t + (l.length > 1 ? ', et ' + (l.length - 1) + (l.length > 2 ? ' autres' : ' autre') : '')), see, ok);
+}
+addEventListener('visibilitychange', () => { if (!document.hidden) { app.seen = ''; alerts(); if (app.tab === 'home') home(); } });
 
 /* --- hors connexion --- */
 async function offline() {
@@ -654,6 +676,7 @@ function home() {
   h.append(el('h1', '', 'Q400 Docs')); v.append(h);
   const s = el('section'), g = el('div', 'go');
   TABS.slice(1).forEach(([id, t]) => { const p = app.P[id], b = el('button'); b.type = 'button'; b.append(el('b', '', t), el('span', '', p ? p.meta.rev : 'Document pas encore chargé')); b.onclick = () => show(id); g.append(b); });
+  const l = due(); if (l.length) { s.append(el('h2', '', 'Papiers à vérifier')); l.forEach((x) => s.append(el('p', 'due', x.t))); }
   s.append(g); v.append(s);
   const d = el('section'); d.append(el('h2', '', 'Documents'));
   DOCS.forEach(([k, id, t]) => {
